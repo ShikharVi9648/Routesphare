@@ -1,0 +1,13 @@
+{
+  "info": {"name":"RouteSphere learner API","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json","description":"Synthetic-data demo. Set baseUrl and create a demo token before protected requests."},
+  "variable": [{"key":"baseUrl","value":"http://localhost:4000"},{"key":"token","value":""},{"key":"shipmentId","value":"20000000-0000-4000-8000-000000000001"}],
+  "item": [
+    {"name":"Readiness","request":{"method":"GET","url":"{{baseUrl}}/health/ready"}},
+    {"name":"Create demo dispatcher session","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"role\":\"dispatcher\"}"},"url":"{{baseUrl}}/api/v1/dev/session"}},
+    {"name":"List shipments","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/api/v1/shipments?limit=25&page=1"}},
+    {"name":"Create shipment","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"customerId\":\"00000000-0000-4000-8000-000000000004\",\"origin\":{\"label\":\"Indiranagar Hub\",\"latitude\":12.9784,\"longitude\":77.6408},\"destination\":{\"label\":\"Whitefield\",\"latitude\":12.9698,\"longitude\":77.75},\"weightKg\":12}"},"url":"{{baseUrl}}/api/v1/shipments"}},
+    {"name":"Shipment events","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/api/v1/shipments/{{shipmentId}}/events"}},
+    {"name":"Latest location","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/api/v1/shipments/{{shipmentId}}/location"}},
+    {"name":"API reference","request":{"method":"GET","url":"{{baseUrl}}/api/v1/openapi.json"}}
+  ]
+}

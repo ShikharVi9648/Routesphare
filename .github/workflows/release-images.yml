@@ -1,0 +1,77 @@
+name: Publish RouteSphere images
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  verify-node:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.package == 'api' && 'services/api/package-lock.json' || 'apps/web/package-lock.json' }}
+      - run: npm ci --prefix ${{ matrix.package == 'api' && 'services/api' || 'apps/web' }}
+      - if: matrix.package == 'api'
+        run: npm test --prefix services/api && npm run build --prefix services/api && npm audit --prefix services/api --audit-level=high
+      - if: matrix.package == 'web'
+        run: npm run build --prefix apps/web && npm audit --prefix apps/web --audit-level=high
+  verify-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r services/tracking/requirements.txt -r services/optimizer/requirements.txt
+      - run: pytest services/optimizer services/tracking/tests
+      - run: pip install pip-audit && pip-audit -r services/tracking/requirements.txt && pip-audit -r services/optimizer/requirements.txt
+  publish:
+    needs: [verify-node, verify-python]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: ./services/api
+          - name: web
+            context: ./apps/web
+          - name: tracking
+            context: ./services/tracking
+          - name: optimizer
+            context: ./services/optimizer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Normalize image namespace
+        id: namespace
+        run: echo "value=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ steps.namespace.outputs.value }}-${{ matrix.name }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

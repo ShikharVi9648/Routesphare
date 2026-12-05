@@ -1,0 +1,35 @@
+name: RouteSphere checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm, cache-dependency-path: services/api/package-lock.json}
+      - run: npm ci --prefix services/api
+      - run: npm test --prefix services/api
+      - run: npm run build --prefix services/api
+      - run: npm audit --prefix services/api --audit-level=high
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm, cache-dependency-path: apps/web/package-lock.json}
+      - run: npm ci --prefix apps/web
+      - run: npm run build --prefix apps/web
+      - run: npm audit --prefix apps/web --audit-level=high
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r services/tracking/requirements.txt -r services/optimizer/requirements.txt
+      - run: pytest services/optimizer services/tracking/tests
+      - run: pip install pip-audit && pip-audit -r services/tracking/requirements.txt && pip-audit -r services/optimizer/requirements.txt
